@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CSS Typed-Answer Interactive Quiz</title>
+  <style>
+    :root{
+      --bg:#f8fafc;
+      --text:#0f172a;
+      --muted:#475569;
+      --card:#ffffff;
+      --border:#e2e8f0;
+      --accent:#2563eb;
+      --good-bg:#ecfdf5;
+      --good:#065f46;
+      --bad-bg:#fff7ed;
+      --bad:#7c2d12;
+      --code-bg:#f1f5f9;
+    }
+    body{font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial;background:var(--bg);color:var(--text);margin:0}
+    header{text-align:center;padding:28px 16px}
+    header h1{margin:0 0 6px;font-size:1.8rem}
+    header p{margin:0;color:var(--muted)}
+    .container{max-width:1100px;margin:0 auto;padding:16px}
+    .toolbar{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin:10px 0 18px}
+    button,select{background:#fff;color:var(--text);border:1px solid var(--border);padding:10px 14px;border-radius:10px;cursor:pointer;font-weight:600}
+    button:hover,select:focus{outline:2px solid var(--accent);outline-offset:1px}
+    .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:16px}
+    .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:14px;box-shadow:0 1px 4px rgba(15,23,42,.05)}
+    .card h3{margin:0 0 8px;font-size:1rem;color:var(--accent)}
+    .prompt{margin:0 0 8px;font-size:.95rem}
+    pre{background:var(--code-bg);padding:10px;border-radius:8px;font-size:.85rem;overflow:auto}
+    input[type="text"]{width:100%;padding:10px 12px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--text)}
+    .row{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;margin-top:8px}
+    .feedback{margin-top:8px;padding:8px;border-radius:8px;display:none}
+    .good{background:var(--good-bg);color:var(--good);border:1px solid #a7f3d0}
+    .bad{background:var(--bad-bg);color:var(--bad);border:1px solid #fed7aa}
+    .footer{margin:18px auto 24px;max-width:1100px;padding:12px 14px;border:1px solid var(--border);border-radius:12px;background:#fff;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+    .score{font-weight:800;color:var(--accent)}
+    .note{color:var(--muted)}
+  </style>
+</head>
+<body>
+  <header>
+    <h1>CSS Typed-Answer Quiz</h1>
+    <p>Type the correct <strong>CSS property, value, or selector</strong>. Hidden parts in code snippets are shown as <code>???</code>. No trailing colon.</p>
+  </header>
+
+  <div class="container">
+    <div class="toolbar">
+      <select id="filter">
+        <option value="all">All topics</option>
+        <option value="concepts">Concepts</option>
+        <option value="properties">Properties</option>
+        <option value="selectors">Selectors</option>
+        <option value="code-prop">Code: Property</option>
+        <option value="code-val">Code: Value</option>
+      </select>
+      <button id="checkAll">Check All</button>
+      <button id="resetAll">Reset</button>
+    </div>
+
+    <div id="quiz" class="grid" role="list"></div>
+
+    <div class="footer">
+      <div class="score" id="score">Score: 0 / 0</div>
+      <div class="note">Feedback shows only Correct / Incorrect (no answers revealed).</div>
+    </div>
+  </div>
+
+  <script>
+    const norm = (s) => (s||"").toLowerCase().trim().replace(/:$/,'');
+    const esc = (s) => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+
+    let counter=1;
+    const withQ = (obj) => ({...obj, title:`Q${counter++}`});
+
+    // 60 questions total
+    const baseQ = [
+      // Concepts (9)
+      {id:'c1',type:'concepts',title:'Cascade',prompt:'What is the term for how later rules can override earlier ones?',answers:['cascade']},
+      {id:'c2',type:'concepts',title:'Inheritance keyword',prompt:'Which keyword forces a property to take its parent\'s computed value?',answers:['inherit']},
+      {id:'c3',type:'concepts',title:'Override priority',prompt:'Which keyword can outrank other declarations regardless of specificity?',answers:['!important']},
+      {id:'c4',type:'concepts',title:'Declaration block',prompt:'What is the part inside { } with property–value pairs called?',answers:['declaration block','block']},
+      {id:'c5',type:'concepts',title:'Inline CSS',prompt:'CSS written in the style attribute on the element is called?',answers:['inline']},
+      {id:'c6',type:'concepts',title:'Embedded CSS',prompt:'CSS written in a <style> tag in the page head is called?',answers:['embedded','internal']},
+      {id:'c7',type:'concepts',title:'External CSS',prompt:'CSS loaded from a separate .css file is called?',answers:['external']},
+      {id:'c8',type:'concepts',title:'Specificity',prompt:'What ranking system decides which selector wins?',answers:['specificity']},
+      {id:'c9',type:'concepts',title:'Validity',prompt:'CSS that conforms to the formal grammar is called?',answers:['valid']},
+
+      // Properties (25)
+      {id:'p1',type:'properties',title:'Text color',prompt:'Property that sets text color?',answers:['color']},
+      {id:'p2',type:'properties',title:'Display',prompt:'Property that sets block/inline/flex/grid?',answers:['display']},
+      {id:'p3',type:'properties',title:'Margin',prompt:'Property for space outside the border?',answers:['margin']},
+      {id:'p4',type:'properties',title:'Padding',prompt:'Property for space between content and border?',answers:['padding']},
+      {id:'p5',type:'properties',title:'Box sizing',prompt:'Property to switch content-box/border-box?',answers:['box-sizing','boxsizing']},
+      {id:'p6',type:'properties',title:'Background color',prompt:'Property that sets background color?',answers:['background-color','backgroundcolor']},
+      {id:'p7',type:'properties',title:'Font family',prompt:'Property to choose typeface stack?',answers:['font-family','fontfamily']},
+      {id:'p8',type:'properties',title:'Width',prompt:'Property that sets horizontal size?',answers:['width']},
+      {id:'p9',type:'properties',title:'Height',prompt:'Property that sets vertical size?',answers:['height']},
+      {id:'p10',type:'properties',title:'Font size',prompt:'Property that sets the text size?',answers:['font-size','fontsize']},
+      {id:'p11',type:'properties',title:'Font weight',prompt:'Property that controls boldness?',answers:['font-weight','fontweight']},
+      {id:'p12',type:'properties',title:'Font variant',prompt:'Property for small-caps?',answers:['font-variant','fontvariant']},
+      {id:'p13',type:'properties',title:'Background image',prompt:'Property that sets an image as background?',answers:['background-image','backgroundimage']},
+      {id:'p14',type:'properties',title:'Float',prompt:'Property that takes element out of normal flow left/right?',answers:['float']},
+      {id:'p15',type:'properties',title:'Clear',prompt:'Property that prevents wrapping around floats?',answers:['clear']},
+      {id:'p16',type:'properties',title:'Font style',prompt:'Property for italic/oblique?',answers:['font-style','fontstyle']},
+      {id:'p17',type:'properties',title:'Font (shorthand)',prompt:'Shorthand that sets style/weight/size/family?',answers:['font']},
+      {id:'p18',type:'properties',title:'Text decoration',prompt:'Property to add/remove underline/overline?',answers:['text-decoration','textdecoration']},
+      {id:'p19',type:'properties',title:'Text align',prompt:'Property aligning inline content left/right/center?',answers:['text-align','textalign']},
+      {id:'p20',type:'properties',title:'Text transform',prompt:'Property that changes case?',answers:['text-transform','texttransform']},
+      {id:'p21',type:'properties',title:'Text indent',prompt:'Property that indents first line?',answers:['text-indent','textindent']},
+      {id:'p22',type:'properties',title:'Border',prompt:'Shorthand for width style color?',answers:['border']},
+      {id:'p23',type:'properties',title:'Border width',prompt:'Property for border thickness?',answers:['border-width','borderwidth']},
+      {id:'p24',type:'properties',title:'Border radius',prompt:'Property to round corners?',answers:['border-radius','borderradius']},
+      {id:'p25',type:'properties',title:'Border color',prompt:'Property to set border color?',answers:['border-color','bordercolor']},
+
+      // Selectors (12)
+      {id:'s1',type:'selectors',title:'Element',prompt:'Selector that targets all <p>?',answers:['p']},
+      {id:'s2',type:'selectors',title:'Class',prompt:'Selector that targets class="card"?',answers:['.card']},
+      {id:'s3',type:'selectors',title:'ID',prompt:'Selector that targets id="hero"?',answers:['#hero']},
+      {id:'s4',type:'selectors',title:'Descendant',prompt:'Selector that targets <em> inside <article>?',answers:['article em']},
+      {id:'s5',type:'selectors',title:'Child',prompt:'Selector for direct <li> children of <ul>?',answers:['ul > li','ul>li']},
+      {id:'s6',type:'selectors',title:'General sibling',prompt:'Selector for any <p> after <h2> at same level?',answers:['h2 ~ p','h2~p']},
+      {id:'s7',type:'selectors',title:'Adjacent sibling',prompt:'Selector for the first <p> right after <h2>?',answers:['h2 + p','h2+p']},
+      {id:'s8',type:'selectors',title:'Universal',prompt:'Selector that matches any element?',answers:['*']},
+      {id:'s9',type:'selectors',title:'Pseudo-class :hover',prompt:'Selector that styles a link only when hovered?',answers:['a:hover']},
+      {id:'s10',type:'selectors',title:'Descendant (class→el)',prompt:'Selector for any <p> inside elements with class="card"?',answers:['.card p']},
+      {id:'s11',type:'selectors',title:'Child (nav links)',prompt:'Selector for direct <a> children of <nav>?',answers:['nav > a','nav>a']},
+      {id:'s12',type:'selectors',title:'Adjacent (h1→p)',prompt:'Selector for first <p> right after any <h1>?',answers:['h1 + p','h1+p']},
+
+      // Code: Fill property name (10) — property hidden, value shown
+      {id:'code1',type:'code-prop',title:'Block layout',prompt:'Fill in the property that enables row layout.',answers:['display'],code:`.card {\n  /* ??? row layout */\n  ???: block;\n}`},
+      {id:'code2',type:'code-prop',title:'Round avatar',prompt:'Fill in the property that rounds the avatar.',answers:['border-radius','borderradius'],code:`img.avatar {\n  /* ??? */\n  ???: 50%;\n}`},
+      {id:'code3',type:'code-prop',title:'Inner spacing',prompt:'Fill in the property for inner spacing of a button.',answers:['padding'],code:`button.primary {\n  /* ??? inside space */\n  ???: 14px 16px;\n}`},
+      {id:'code4',type:'code-prop',title:'Banner height',prompt:'Fill in the property that sets vertical size.',answers:['height'],code:`.banner {\n  /* ??? vertical size */\n  ???: 300px;\n}`},
+      {id:'code5',type:'code-prop',title:'Center text',prompt:'Fill in the property that centers inline text.',answers:['text-align','textalign'],code:`.card {\n  /* ??? center inline content */\n  ???: center;\n}`},
+      {id:'code6',type:'code-prop',title:'Uppercase label',prompt:'Fill in the property that forces uppercase.',answers:['text-transform','texttransform'],code:`.btn {\n  /* ??? case change */\n  ???: uppercase;\n}`},
+      {id:'code7',type:'code-prop',title:'Outside space',prompt:'Fill in the property that adds outside space.',answers:['margin'],code:`section {\n  /* ??? outside space */\n  ???: 24px;\n}`},
+      {id:'code8',type:'code-prop',title:'Background picture',prompt:'Fill in the property that sets a background image.',answers:['background-image','backgroundimage'],code:`.hero {\n  /* ??? background picture */\n  ???: url(hero.jpg);\n}`},
+      {id:'code9',type:'code-prop',title:'Sizing model',prompt:'Fill in the property that switches to border-box.',answers:['box-sizing','boxsizing'],code:`* {\n  /* ??? sizing model */\n  ???: border-box;\n}`},
+      {id:'code10',type:'code-prop',title:'Underline links',prompt:'Fill in the property that underlines links.',answers:['text-decoration','textdecoration'],code:`a {\n  /* ??? underline links */\n  ???: underline;\n}`},
+
+      // Code: Fill value (7) — from Q46 to Q60 we hide the property name too
+      {id:'code11',type:'code-val',title:'Inline element',prompt:'Fill in the value that makes an element inline.',answers:['inline'],code:`span {\n  /* value to make element inline */\n  ???: ???;\n}`},
+      {id:'code12',type:'code-val',title:'Clear floats',prompt:'Fill in the value that clears both sides of floats.',answers:['both'],code:`footer {\n  /* value to clear both sides */\n  ???: ???;\n}`},
+      {id:'code13',type:'code-val',title:'Italic text',prompt:'Fill in the value that makes text italic.',answers:['italic'],code:`em {\n  /* value to make text italic */\n  ???: ???;\n}`},
+      {id:'code14',type:'code-val',title:'Lowercase',prompt:'Fill in the value that transforms text to lowercase.',answers:['lowercase'],code:`p {\n  /* value to transform text to lowercase */\n  ???: ???;\n}`},
+      {id:'code15',type:'code-val',title:'Bold',prompt:'Fill in the value that makes text bold.',answers:['bold'],code:`h1 {\n  /* value to make text bold */\n  ???: ???;\n}`},
+      {id:'code16',type:'code-val',title:'Uppercase',prompt:'Fill in the value that transforms text to uppercase.',answers:['uppercase'],code:`label {\n  /* value to transform text to uppercase */\n  ???: ???;\n}`},
+      {id:'code17',type:'code-val',title:'Center inline content',prompt:'Fill in the value that horizontally centers inline text.',answers:['center'],code:`.footer {\n  /* value to center inline content */\n  ???: ???;\n}`}
+    ];
+
+    const Q = baseQ.map(withQ);
+
+    const quizEl=document.getElementById('quiz');
+    const scoreEl=document.getElementById('score');
+
+    function render(filter='all'){
+      quizEl.innerHTML='';
+      const list=Q.filter(q=>filter==='all'?true:q.type===filter);
+      list.forEach(q=>{
+        const card=document.createElement('div');
+        card.className='card';
+        const code = q.code ? `<pre>${esc(q.code)}</pre>` : '';
+        const promptHTML = esc(q.prompt);
+        card.innerHTML = `<h3>${q.title}</h3><p class="prompt">${promptHTML}</p>${code}<div class="row"><input aria-label="Your answer" type="text" id="in-${q.id}" autocomplete="off"/><button data-check="${q.id}">Check</button></div><div id="fb-${q.id}" class="feedback"></div>`;
+        quizEl.appendChild(card);
+      });
+      updateScore();
+    }
+
+    function updateScore(){
+      const inputs=[...document.querySelectorAll('input[type=\"text\"]')];
+      const total=inputs.length; let correct=0;
+      inputs.forEach(inp=>{ if(inp.dataset.state==='correct') correct++; });
+      scoreEl.textContent = `Score: ${correct} / ${total} (Q1–Q${total})`;
+    }
+
+    function checkOne(id){
+      const q=Q.find(x=>x.id===id);
+      const inp=document.getElementById(`in-${q.id}`);
+      const ok=q.answers.some(a=>norm(a)===norm(inp.value));
+      inp.dataset.state=ok?'correct':'incorrect';
+      const fb=document.getElementById(`fb-${q.id}`);
+      fb.style.display='block';
+      fb.className='feedback '+(ok?'good':'bad');
+      fb.textContent=ok?'Correct':'Incorrect';
+      updateScore();
+    }
+
+    // Single check
+    document.addEventListener('click',e=>{
+      const btn=e.target.closest('button[data-check]');
+      if(!btn) return;
+      checkOne(btn.getAttribute('data-check'));
+    });
+
+    // Check All (only visible cards)
+    const checkAllBtn = document.getElementById('checkAll');
+    if (checkAllBtn) {
+      checkAllBtn.addEventListener('click', () => {
+        document.querySelectorAll('#quiz [data-check]').forEach(btn => {
+          checkOne(btn.getAttribute('data-check'));
+        });
+      });
+    }
+
+    // Reset all
+    document.getElementById('resetAll').addEventListener('click', ()=>{
+      document.querySelectorAll('input[type=\"text\"]').forEach(inp=>{ inp.value=''; inp.dataset.state=''; });
+      document.querySelectorAll('.feedback').forEach(fb=>{ fb.style.display='none'; fb.className='feedback'; fb.textContent=''; });
+      updateScore();
+    });
+
+    // Filter
+    document.getElementById('filter').addEventListener('change', (e)=>{
+      render(e.target.value);
+    });
+
+    // Initial render
+    render('all');
+  </script>
+</body>
+</html>
